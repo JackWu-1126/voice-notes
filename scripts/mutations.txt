@@ -1,0 +1,29 @@
+# 每行一項故意的破壞，用來確認 verify.sh 真的會失敗。
+# 格式：名稱|檔案|sed 表達式
+overlap uses wrong edge|voicenotes/align.py|s/min(a_end, b_end) - max(a_start, b_start)/min(a_end, b_end) - min(a_start, b_start)/  ## expect: FAIL: unit tests
+pause gap inclusive|voicenotes/align.py|/return word.speaker != last.speaker/s/> max_gap/>= max_gap/  ## expect: FAIL: unit tests
+cue length unlimited|voicenotes/align.py|s/> max_chars$/> max_chars * 100/  ## expect: FAIL: unit tests
+threshold exclusive|voicenotes/voiceprints.py|s/if similarity < threshold:/if similarity <= threshold:/  ## expect: FAIL: unit tests
+person matched twice|voicenotes/voiceprints.py|s/or name in used_names:/or name in result:/  ## expect: FAIL: unit tests
+other model samples used|voicenotes/voiceprints.py|s/if data.get("model") == model:/if data.get("model") == model or True:/  ## expect: FAIL: unit tests
+samples not normalized|voicenotes/voiceprints.py|s/normed = \[normalize(v) for v in vectors\]/normed = [list(v) for v in vectors]/  ## expect: FAIL: unit tests
+duplicate enrollment|voicenotes/voiceprints.py|s/^                    return None$/                    pass/  ## expect: FAIL: unit tests
+forget ignores source|voicenotes/voiceprints.py|s/data.get("source_audio") == source_audio/data.get("source_audio") != source_audio/  ## expect: FAIL: unit tests
+wording converted|voicenotes/pipeline.py|s/OpenCC("s2tw")/OpenCC("s2twp")/  ## expect: FAIL: unit tests
+srt uses dot|voicenotes/render.py|s/{secs:02d},{millis:03d}/{secs:02d}.{millis:03d}/  ## expect: FAIL: unit tests
+unknown numbered by id|voicenotes/render.py|s/return order + \[s for s in all_speakers if s not in order\]/return sorted(all_speakers)/  ## expect: FAIL: unit tests
+half output counts as done|voicenotes/pipeline.py|s/return (outdir \/ "transcript.json").is_file()/return outdir.is_dir()/  ## expect: FAIL: unit tests
+non-audio files processed|voicenotes/pipeline.py|s/p.suffix.lower() in AUDIO_EXTENSIONS/p.suffix.lower() in AUDIO_EXTENSIONS or True/  ## expect: FAIL: unit tests
+temp wav kept|voicenotes/pipeline.py|s/shutil.rmtree(tmp, ignore_errors=True)/shutil.rmtree(tmp, ignore_errors=True) if False else None/  ## expect: FAIL: unit tests
+enroll quietest speaker|voicenotes/pipeline.py|s/return max(totals, key=/return min(totals, key=/  ## expect: FAIL: unit tests
+name conflict allowed|voicenotes/naming.py|s/if label in seen:/if label in seen and seen[label] == speaker_id:/  ## expect: FAIL: unit tests
+file error stops batch|voicenotes/cli.py|s/            continue$/            return 1/  ## expect: FAIL: unit tests
+file error not counted|voicenotes/cli.py|s/failed += 1/failed += 0/  ## expect: FAIL: unit tests
+forget without confirmation|voicenotes/cli.py|s/.strip().lower() != "y"/.strip().lower() == "y"/  ## expect: FAIL: unit tests
+token not required|voicenotes/env.py|s/if not token.strip():/if not token.strip() and token == "never":/  ## expect: FAIL: unit tests
+telemetry enabled|voicenotes/env.py|s/os.environ\["PYANNOTE_METRICS_ENABLED"\] = "0"/os.environ["PYANNOTE_METRICS_ENABLED"] = "1"/  ## expect: FAIL: unit tests
+offline ignores online flag|voicenotes/env.py|s/offline = not online and all(/offline = (online or True) and all(/  ## expect: FAIL: unit tests
+multilingual off|voicenotes/models.py|s/"multilingual": language is None/"multilingual": language is None and False/  ## expect: FAIL: unit tests
+vad off|voicenotes/models.py|s/"vad_filter": True/"vad_filter": False/  ## expect: FAIL: unit tests
+voiceprints not ignored|.gitignore|s/^voiceprints\/$/voiceprints-old\//  ## expect: FAIL: private data ignored
+lint catches unused import|voicenotes/align.py|s/^from .types import Paragraph, Turn, Word$/import os\nfrom .types import Paragraph, Turn, Word/  ## expect: FAIL: ruff lint

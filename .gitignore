@@ -1,0 +1,17 @@
+# 私人資料：錄音、逐字稿、聲紋庫、金鑰都不進 git
+inbox/
+output/
+voiceprints/
+.env
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+install.log
+
+.claude/worktrees/
+.claude/progress.md
+.claude/reports/

@@ -1,0 +1,10 @@
+# torch / torchaudio 要從 CUDA 版的來源安裝：
+#   pip install torch==2.11.0 torchaudio==2.11.0 --index-url https://download.pytorch.org/whl/cu128
+torch==2.11.0
+torchaudio==2.11.0
+pyannote.audio==4.2.0
+pytorch-metric-learning<3
+faster-whisper==1.2.1
+opencc-python-reimplemented==0.1.7
+pytest==9.2.0
+ruff==0.17.6
