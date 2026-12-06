@@ -68,7 +68,9 @@ class RealEngine:
         except Exception as error:  # 下載或載入失敗
             raise _load_error("轉寫", error) from error
         try:
-            segments, info = model.transcribe(str(wav_path), **transcribe_options(language))
+            # 傳波形而不是路徑：faster-whisper 自己讀檔要用 av，和已安裝的 av 19 不相容
+            samples, _ = read_wav(wav_path)
+            segments, info = model.transcribe(samples, **transcribe_options(language))
             words = [Word(w.start, w.end, w.word) for segment in segments for w in (segment.words or [])]
             return Transcription(words=words, duration=info.duration, languages=[info.language])
         finally:
