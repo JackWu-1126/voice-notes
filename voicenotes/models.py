@@ -51,7 +51,7 @@ def _load_error(what: str, error: Exception) -> SetupError:
 class RealEngine:
     embedding_model = DIARIZATION_REPO
 
-    def __init__(self, asr_model: str, token: str):
+    def __init__(self, asr_model: str | None, token: str):
         self.asr_model = asr_model
         self.token = token
 
@@ -102,7 +102,8 @@ class RealEngine:
             if output.speaker_embeddings is not None:
                 for index, label in enumerate(output.speaker_diarization.labels()):
                     vector = [float(x) for x in output.speaker_embeddings[index]]
-                    if not any(math.isnan(x) for x in vector):
+                    # pyannote 會用全 0 向量補齊多出來的說話者，這種向量沒有用
+                    if not any(math.isnan(x) for x in vector) and any(vector):
                         embeddings[label] = vector
             return Diarization(turns=turns, embeddings=embeddings, model=self.embedding_model)
         finally:

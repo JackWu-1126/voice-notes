@@ -27,3 +27,11 @@ multilingual off|voicenotes/models.py|s/"multilingual": language is None/"multil
 vad off|voicenotes/models.py|s/"vad_filter": True/"vad_filter": False/  ## expect: FAIL: unit tests
 voiceprints not ignored|.gitignore|s/^voiceprints\/$/voiceprints-old\//  ## expect: FAIL: private data ignored
 lint catches unused import|voicenotes/align.py|s/^from .types import Paragraph, Turn, Word$/import os\nfrom .types import Paragraph, Turn, Word/  ## expect: FAIL: ruff lint
+traditional not applied|voicenotes/pipeline.py|s/Word(w.start, w.end, to_traditional(w.text))/Word(w.start, w.end, w.text or to_traditional(w.text))/  ## expect: FAIL: unit tests
+threshold option ignored|voicenotes/cli.py|s/threshold=args.threshold,/threshold=DEFAULT_THRESHOLD or args.threshold,/  ## expect: FAIL: unit tests
+missing file exits zero|voicenotes/cli.py|s/return 1 if errors else 0/return 1 if len(errors) > 99 else 0/  ## expect: FAIL: unit tests
+no fallback speaker|voicenotes/pipeline.py|s/if not diarization.turns:/if not diarization.turns and FALLBACK_SPEAKER == "":/  ## expect: FAIL: unit tests
+json replaced first|voicenotes/pipeline.py|s/^OUTPUT_FILES = ("transcript.md", "transcript.srt", "transcript.json")/OUTPUT_FILES = ("transcript.json", "transcript.md", "transcript.srt")/  ## expect: FAIL: unit tests
+enroll before write|voicenotes/naming.py|s/^    write_outputs(outdir, result)$/    write_outputs(outdir, result) if not enroll else None/  ## expect: FAIL: unit tests
+same name overwrites|voicenotes/cli.py|s/if target in unique:/if target in unique and target is None:/  ## expect: FAIL: unit tests
+enroll needs asr model|voicenotes/cli.py|s/engine = make_engine(None, args.online)/engine = make_engine("large-v3", args.online)/  ## expect: FAIL: unit tests

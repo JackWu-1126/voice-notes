@@ -67,14 +67,14 @@ def is_cached(repo: str) -> bool:
     return snapshots.is_dir() and any(snapshots.iterdir())
 
 
-def required_repos(asr_model: str) -> list[str]:
+def required_repos(asr_model: str | None) -> list[str]:
     repos = [DIARIZATION_REPO]
     if asr_model in ASR_REPOS:
         repos.append(ASR_REPOS[asr_model])
     return repos
 
 
-def prepare_environment(asr_model: str, online: bool = False) -> bool:
+def prepare_environment(asr_model: str | None, online: bool = False) -> bool:
     """關閉 pyannote 使用統計；模型都已下載且沒有 --online 時改成離線模式。回傳是否離線。"""
     os.environ["PYANNOTE_METRICS_ENABLED"] = "0"
     offline = not online and all(is_cached(repo) for repo in required_repos(asr_model))

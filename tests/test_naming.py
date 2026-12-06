@@ -98,3 +98,57 @@ def test_swap_names_in_one_command(outdir, tmp_path):
 def test_missing_transcript(tmp_path):
     with pytest.raises(NamingError, match="沒有 transcript.json"):
         apply_names(tmp_path, [("說話者 1", "小明")], Library(tmp_path / "vp"))
+
+
+def test_write_failure_keeps_json_and_library(outdir, tmp_path, monkeypatch):
+    # 寫 md 失敗時，原本的 transcript.json 還在，聲紋庫也沒有多出樣本
+    from pathlib import Path
+
+    library = Library(tmp_path / "vp")
+    before = files(outdir)
+    real_write = Path.write_text
+
+    def locked(self, *args, **kwargs):
+        if self.name.startswith("transcript.md"):
+            raise PermissionError("檔案被鎖住")
+        return real_write(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "write_text", locked)
+    with pytest.raises(PermissionError):
+        apply_names(outdir, parse_assignments(["說話者1=小明"]), library)
+    monkeypatch.undo()
+    assert files(outdir) == before
+    assert library.people() == {}
+    assert sorted(p.name for p in outdir.iterdir()) == ["transcript.json", "transcript.md", "transcript.srt"]
+
+
+def test_first_write_failure_leaves_no_json(tmp_path, monkeypatch):
+    # 第一次處理時寫入失敗，不會留下 transcript.json（不會被當成已完成）
+    from pathlib import Path
+
+    result = load_result_like()
+    real_replace = Path.replace
+
+    def broken(self, target):
+        if Path(target).name == "transcript.srt":
+            raise PermissionError("檔案被鎖住")
+        return real_replace(self, target)
+
+    monkeypatch.setattr(Path, "replace", broken)
+    folder = tmp_path / "new"
+    with pytest.raises(PermissionError):
+        write_outputs(folder, result)
+    assert not (folder / "transcript.json").exists()
+    assert not any(p.name.endswith(".tmp") for p in folder.iterdir())
+
+
+def load_result_like():
+    return build_result(
+        source="C:/inbox/b.mp3",
+        source_name="b.mp3",
+        words=[Word(0.0, 1.0, "你好", "S0")],
+        duration=1,
+        languages=["zh"],
+        diarization=Diarization([], {"S0": [1.0]}, MODEL),
+        matches={},
+    )

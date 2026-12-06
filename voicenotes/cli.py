@@ -19,12 +19,14 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 ASR_MODELS = ["large-v3", "large-v3-turbo"]
 
 
-def make_engine(asr_model: str, online: bool):
-    """準備環境變數後才 import 模型套件。測試會替換這個函式。"""
+def make_engine(asr_model: str | None, online: bool):
+    """準備環境變數後才 import 模型套件。asr_model 為 None 表示只需要分段模型（enroll）。測試會替換這個函式。"""
     token = get_token()
     offline = prepare_environment(asr_model, online)
-    if not offline:
-        print("正在連線 Hugging Face（第一次執行會下載約 3–4GB 模型）…")
+    if online:
+        print("正在連線 Hugging Face 檢查模型更新…")
+    elif not offline:
+        print("正在下載模型（第一次執行約 3–4GB，之後離線使用）…")
     from .models import RealEngine
 
     return RealEngine(asr_model, token)
@@ -81,8 +83,19 @@ def cmd_transcribe(args, library: Library) -> int:
             print("沒有找到要處理的音訊檔。")
         return 1 if errors else 0
 
-    engine = make_engine(args.model, args.online)
+    # 不同資料夾的同名檔案會寫進同一個輸出資料夾，後面的略過
+    unique: dict[Path, Path] = {}
     failed = len(errors)
+    for src in todo:
+        target = output_dir_for(src, args.output_dir)
+        if target in unique:
+            failed += 1
+            print(f"錯誤：{src}：和 {unique[target]} 同名，輸出會互相覆蓋，請先改檔名")
+        else:
+            unique[target] = src
+    todo = list(unique.values())
+
+    engine = make_engine(args.model, args.online)
     for index, src in enumerate(todo, start=1):
         print(f"[{index}/{len(todo)}] 處理中：{src.name}")
         try:
@@ -113,7 +126,7 @@ def cmd_enroll(args, library: Library) -> int:
     if not args.audio.is_file():
         print(f"錯誤：{args.audio}：找不到這個檔案")
         return 1
-    engine = make_engine("large-v3", args.online)
+    engine = make_engine(None, args.online)
     try:
         _, diarization = analyze(args.audio, engine, transcribe=False, convert=to_wav)
     except AudioError as error:

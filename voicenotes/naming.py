@@ -63,14 +63,18 @@ def apply_names(outdir: Path, assignments: list[tuple[str, str]], library: Libra
         seen[label] = speaker_id
 
     messages = []
-    model = result.get("embedding_model")
+    changed = []
     for speaker in result["speakers"]:
-        if speaker["id"] not in renamed:
-            continue
-        old_label, new = speaker["label"], renamed[speaker["id"]]
-        speaker.update(label=new, status=MANUAL, similarity=None)
-        messages.append(f"{old_label} → {new}")
-        if enroll:
+        if speaker["id"] in renamed:
+            messages.append(f"{speaker['label']} → {renamed[speaker['id']]}")
+            speaker.update(label=renamed[speaker["id"]], status=MANUAL, similarity=None)
+            changed.append(speaker)
+    # 輸出檔寫成功後才登錄聲紋：寫入失敗時聲紋庫不會多出樣本
+    write_outputs(outdir, result)
+    model = result.get("embedding_model")
+    if enroll:
+        for speaker in changed:
+            new = speaker["label"]
             if not speaker.get("embedding") or not model:
                 messages.append(f"  {new}：這位說話者沒有聲紋向量，沒有登錄")
                 continue
@@ -83,5 +87,4 @@ def apply_names(outdir: Path, assignments: list[tuple[str, str]], library: Libra
                 source_speaker=speaker["id"],
             )
             messages.append(f"  已登錄 {new} 的聲紋" if saved else f"  {new} 已經登錄過這段聲紋，略過")
-    write_outputs(outdir, result)
     return messages

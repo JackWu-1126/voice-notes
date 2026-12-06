@@ -77,17 +77,32 @@ def collect_inputs(paths: list[Path]) -> tuple[list[Path], list[str]]:
     return files, errors
 
 
+OUTPUT_FILES = ("transcript.md", "transcript.srt", "transcript.json")
+
+
 def write_outputs(outdir: Path, result: dict) -> None:
-    """md、srt 先寫，json 最後寫：json 存在才代表這個檔案處理完。"""
+    """三個檔案都先寫成 .tmp，全部成功才替換，json 最後替換。
+
+    第一次處理時 json 出現才代表完成；已經有 json 時（例如 name 指令），
+    寫入中途失敗也不會失去原本的 json（裡面有聲紋向量和手動命名）。
+    """
+    contents = {
+        "transcript.md": render_md(result),
+        "transcript.srt": render_srt(result),
+        "transcript.json": json.dumps(result, ensure_ascii=False, indent=1),
+    }
     outdir.mkdir(parents=True, exist_ok=True)
-    json_path = outdir / "transcript.json"
-    if json_path.exists():
-        json_path.unlink()
-    (outdir / "transcript.md").write_text(render_md(result), encoding="utf-8")
-    (outdir / "transcript.srt").write_text(render_srt(result), encoding="utf-8")
-    tmp = outdir / "transcript.json.tmp"
-    tmp.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
-    tmp.replace(json_path)
+    temps: list[Path] = []
+    try:
+        for name in OUTPUT_FILES:
+            tmp = outdir / f"{name}.tmp"
+            temps.append(tmp)
+            tmp.write_text(contents[name], encoding="utf-8")
+        for name in OUTPUT_FILES:
+            (outdir / f"{name}.tmp").replace(outdir / name)
+    finally:
+        for tmp in temps:
+            tmp.unlink(missing_ok=True)
 
 
 def load_result(outdir: Path) -> dict:

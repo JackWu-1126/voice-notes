@@ -6,7 +6,7 @@ import types
 from pathlib import Path
 
 import pytest
-from conftest import JACK, MODEL, FakeEngine, run
+from conftest import JACK, MODEL, FakeEngine, fake_convert, meeting, run, words
 
 from voicenotes import cli, env
 from voicenotes.models import transcribe_options
@@ -248,3 +248,82 @@ def test_speakers_empty(dirs, capsys):
 
 def test_fake_engine_default_is_two_speakers():
     assert set(FakeEngine().diarization.embeddings) == {"SPEAKER_00", "SPEAKER_01"}
+
+
+def test_simplified_text_converted_in_pipeline(dirs, monkeypatch):
+    # AC-5：簡繁轉換有接進流程
+    transcription, _ = meeting()
+    transcription.words = words((0.5, 1.0, "软件"), (1.0, 1.5, "开发"))
+    fake = FakeEngine(transcription=transcription)
+    monkeypatch.setattr(cli, "make_engine", lambda model, online: fake)
+    monkeypatch.setattr(cli, "to_wav", fake_convert)
+    (dirs["inbox"] / "a.mp3").write_bytes(b"audio")
+    assert run(dirs, "transcribe", str(dirs["inbox"])) == 0
+    md = (dirs["output"] / "a.mp3" / "transcript.md").read_text(encoding="utf-8")
+    assert "軟件開發" in md and "软件" not in md
+
+
+def test_threshold_option_is_used(engine, dirs):
+    Library(dirs["voiceprints"]).add_sample("Jack", JACK, MODEL)
+    (dirs["inbox"] / "a.mp3").write_bytes(b"audio")
+    assert run(dirs, "transcribe", str(dirs["inbox"]), "--threshold", "0.999") == 0
+    md = (dirs["output"] / "a.mp3" / "transcript.md").read_text(encoding="utf-8")
+    assert "Jack" not in md
+
+
+def test_only_missing_file_exits_nonzero(engine, dirs):
+    # AC-11
+    assert run(dirs, "transcribe", str(dirs["inbox"] / "missing.mp3")) == 1
+    assert engine.calls == []
+
+
+def test_no_diarization_turns_uses_one_speaker(dirs, monkeypatch):
+    from voicenotes.types import Diarization
+
+    fake = FakeEngine(diarization=Diarization(turns=[], embeddings={}, model=MODEL))
+    monkeypatch.setattr(cli, "make_engine", lambda model, online: fake)
+    monkeypatch.setattr(cli, "to_wav", fake_convert)
+    (dirs["inbox"] / "a.mp3").write_bytes(b"audio")
+    assert run(dirs, "transcribe", str(dirs["inbox"])) == 0
+    md = (dirs["output"] / "a.mp3" / "transcript.md").read_text(encoding="utf-8")
+    assert "**[00:00:00] 說話者 1**：今天看 roadmap好的" in md
+    assert "** **" not in md and "**[00:00:00] **" not in md
+
+
+def test_same_name_in_two_folders(engine, dirs, tmp_path, capsys):
+    other = tmp_path / "other"
+    other.mkdir()
+    (dirs["inbox"] / "a.mp3").write_bytes(b"audio")
+    (other / "a.mp3").write_bytes(b"audio")
+    assert run(dirs, "transcribe", str(dirs["inbox"] / "a.mp3"), str(other / "a.mp3")) == 1
+    assert "同名" in capsys.readouterr().out
+    assert len(engine.calls) == 2  # 只處理第一個
+    source = json.loads((dirs["output"] / "a.mp3" / "transcript.json").read_text(encoding="utf-8"))["source"]
+    assert source == str((dirs["inbox"] / "a.mp3").resolve())
+
+
+def test_enroll_only_needs_diarization_model(dirs, monkeypatch):
+    requested = []
+
+    def fake_make_engine(model, online):
+        requested.append(model)
+        return FakeEngine()
+
+    monkeypatch.setattr(cli, "make_engine", fake_make_engine)
+    monkeypatch.setattr(cli, "to_wav", fake_convert)
+    (dirs["inbox"] / "jack.m4a").write_bytes(b"audio")
+    assert run(dirs, "enroll", "Jack", str(dirs["inbox"] / "jack.m4a")) == 0
+    assert requested == [None]
+    assert env.required_repos(None) == [env.DIARIZATION_REPO]
+
+
+def test_download_message(dirs, monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("HF_TOKEN", "hf_test")
+    monkeypatch.setenv("HF_HUB_CACHE", str(tmp_path / "empty"))
+    fake_module = types.ModuleType("voicenotes.models")
+    fake_module.RealEngine = lambda model, token: None
+    monkeypatch.setitem(sys.modules, "voicenotes.models", fake_module)
+    cli.make_engine("large-v3", online=False)
+    assert "正在下載模型" in capsys.readouterr().out
+    cli.make_engine("large-v3", online=True)
+    assert "檢查模型更新" in capsys.readouterr().out
