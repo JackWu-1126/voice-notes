@@ -327,3 +327,45 @@ def test_download_message(dirs, monkeypatch, tmp_path, capsys):
     assert "正在下載模型" in capsys.readouterr().out
     cli.make_engine("large-v3", online=True)
     assert "檢查模型更新" in capsys.readouterr().out
+
+
+def test_silent_cluster_does_not_take_name(dirs, monkeypatch):
+    # 沒分到字的群組（SPEAKER_09）和 Jack 更像，也不能佔走 Jack
+    _, diarization = meeting()
+    diarization.embeddings["SPEAKER_09"] = list(JACK)
+    fake = FakeEngine(diarization=diarization)
+    monkeypatch.setattr(cli, "make_engine", lambda model, online: fake)
+    monkeypatch.setattr(cli, "to_wav", fake_convert)
+    Library(dirs["voiceprints"]).add_sample("Jack", JACK, MODEL)
+    (dirs["inbox"] / "a.mp3").write_bytes(b"audio")
+    assert run(dirs, "transcribe", str(dirs["inbox"])) == 0
+    md = (dirs["output"] / "a.mp3" / "transcript.md").read_text(encoding="utf-8")
+    assert "**[00:00:00] Jack**" in md
+
+
+def test_model_failure_during_processing_stops_with_2(engine, dirs):
+    # 模型在處理第一個檔案時才下載失敗：結束碼 2，不繼續處理其他檔案
+    def broken(wav_path, language):
+        raise env.SetupError("轉寫模型載入失敗")
+
+    engine.transcribe = broken
+    (dirs["inbox"] / "a.mp3").write_bytes(b"audio")
+    (dirs["inbox"] / "b.mp3").write_bytes(b"audio")
+    assert run(dirs, "transcribe", str(dirs["inbox"])) == 2
+    assert engine.calls == []
+
+
+def test_relative_source_path_for_forget(dirs, monkeypatch):
+    library = Library(dirs["voiceprints"])
+    library.add_sample("小明", JACK, MODEL, source_audio=str((dirs["inbox"] / "a.m4a").resolve()))
+    monkeypatch.chdir(dirs["inbox"].parent)
+    assert run(dirs, "forget", "小明", "--source", "inbox/a.m4a", "--yes") == 0
+    assert library.people() == {}
+
+
+def test_dotenv_inline_comment(dirs, monkeypatch):
+    monkeypatch.delenv("HF_TOKEN", raising=False)
+    dirs["env"].write_text("HF_TOKEN=hf_abc  # 我的 token\n", encoding="utf-8")
+    env.load_dotenv(dirs["env"])
+    assert env.get_token() == "hf_abc"
+    monkeypatch.delenv("HF_TOKEN")

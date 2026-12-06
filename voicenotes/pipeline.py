@@ -145,7 +145,10 @@ def process_file(
     words = assign_speakers(words, diarization.turns)
     if not diarization.turns:
         words = [Word(w.start, w.end, w.text, FALLBACK_SPEAKER) for w in words]
-    matches = match(diarization.embeddings, library.centroids(diarization.model), threshold)
+    # 只比對有分到字的說話者，避免沒講話的群組佔走登錄者的名字
+    speaking = {w.speaker for w in words if w.text.strip()}
+    vectors = {s: v for s, v in diarization.embeddings.items() if s in speaking}
+    matches = match(vectors, library.centroids(diarization.model), threshold)
     result = build_result(
         source=str(src.resolve()),
         source_name=src.name,

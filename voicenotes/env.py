@@ -42,6 +42,8 @@ def load_dotenv(path: Path) -> dict[str, str]:
         value = value.strip()
         if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
             value = value[1:-1]
+        elif " #" in value:  # 行尾註解：HF_TOKEN=hf_x  # 我的 token
+            value = value.split(" #", 1)[0].strip()
         values[key] = value
         os.environ.setdefault(key, value)
     return values
