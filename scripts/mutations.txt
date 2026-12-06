@@ -35,7 +35,7 @@ json replaced first|voicenotes/pipeline.py|s/^OUTPUT_FILES = ("transcript.md", "
 enroll before write|voicenotes/naming.py|s/^    write_outputs(outdir, result)$/    write_outputs(outdir, result) if not enroll else None/  ## expect: FAIL: unit tests
 same name overwrites|voicenotes/cli.py|s/if target in unique:/if target in unique and target is None:/  ## expect: FAIL: unit tests
 enroll needs asr model|voicenotes/cli.py|s/engine = make_engine(None, args.online)/engine = make_engine("large-v3", args.online)/  ## expect: FAIL: unit tests
-silent cluster matched|voicenotes/pipeline.py|s/if s in speaking}/if s in speaking or True}/  ## expect: FAIL: unit tests
+silent cluster matched|voicenotes/pipeline.py|s/if s in speaking}/if s in speaking or s}/  ## expect: FAIL: unit tests
 setup error swallowed|voicenotes/cli.py|s/        except SetupError:/        except KeyboardInterrupt:/  ## expect: FAIL: unit tests
 forget relative path|voicenotes/cli.py|s/source = str(args.source.resolve()) if args.source else None/source = str(args.source) if args.source else None/  ## expect: FAIL: unit tests
 dotenv keeps comment|voicenotes/env.py|s/value = value.split(" #", 1)\[0\].strip()/value = value.strip()/  ## expect: FAIL: unit tests
